@@ -166,15 +166,16 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('overview');
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  
+
   // Show Landing Page by default for visitors, or allow landing navigation
   const [showLandingPage, setShowLandingPage] = useState(() => {
     return localStorage.getItem('fintrack-visited-app') !== 'true';
   });
+  const [showAuthPage, setShowAuthPage] = useState(false);
 
   const [user, setUser] = useState(null);
   const [isOfflineMode, setIsOfflineMode] = useState(
-    () => localStorage.getItem('fintrack-offline-mode') === 'true' || true
+    () => localStorage.getItem('fintrack-offline-mode') === 'true' || !isFirebaseConfigured
   );
 
   const [toastMessage, setToastMessage] = useState('');
@@ -345,11 +346,27 @@ export default function App() {
     });
   };
 
-  const handleLaunchAppFromLanding = () => {
+  // Launch cloud version: show Firebase login/signup
+  const handleLaunchCloud = () => {
+    if (!isFirebaseConfigured) {
+      // Firebase not configured — fall back to local mode
+      handleLaunchLocal();
+      return;
+    }
+    localStorage.setItem('fintrack-visited-app', 'true');
+    localStorage.removeItem('fintrack-offline-mode');
+    setIsOfflineMode(false);
+    setShowLandingPage(false);
+    setShowAuthPage(true);
+  };
+
+  // Launch local version: skip auth, store in browser only
+  const handleLaunchLocal = () => {
     localStorage.setItem('fintrack-visited-app', 'true');
     localStorage.setItem('fintrack-offline-mode', 'true');
     setIsOfflineMode(true);
     setShowLandingPage(false);
+    setShowAuthPage(false);
   };
 
   // Handlers
@@ -1368,7 +1385,20 @@ export default function App() {
 
   // 1. Render Landing Page FIRST if requested or on initial visit
   if (showLandingPage) {
-    return <LandingPage onLaunchApp={handleLaunchAppFromLanding} />;
+    return <LandingPage onLaunchCloud={handleLaunchCloud} onLaunchLocal={handleLaunchLocal} />;
+  }
+
+  // Show Firebase Auth page when cloud version is chosen
+  if (showAuthPage && isFirebaseConfigured) {
+    return (
+      <AuthPage
+        onContinueOffline={handleLaunchLocal}
+        onAuthSuccess={() => {
+          setShowAuthPage(false);
+          setIsOfflineMode(false);
+        }}
+      />
+    );
   }
 
   // 2. Rendering state loading

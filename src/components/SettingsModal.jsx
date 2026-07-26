@@ -56,13 +56,7 @@ export default function SettingsModal({
           </button>
         </div>
 
-        {/* Landing Page */}
-        <div class="settings-item">
-          <span>Landing Page & Product Info</span>
-          <button onClick={onOpenLanding}>
-            View Landing Page
-          </button>
-        </div>
+
 
         {/* Security & Lock Controls */}
         <div class="settings-item">

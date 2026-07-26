@@ -1278,12 +1278,20 @@ export default function App() {
   };
 
   const handleLogout = async () => {
-    localStorage.removeItem('fintrack-offline-mode');
-    setIsOfflineMode(false);
     setShowSettings(false);
     if (isFirebaseConfigured && auth) {
-      await signOut(auth);
+      try {
+        await signOut(auth);
+      } catch (e) {
+        console.error('Sign out error:', e);
+      }
     }
+    // Clear offline mode flag and reset to landing/auth screen
+    localStorage.removeItem('fintrack-offline-mode');
+    localStorage.removeItem('fintrack-visited-app');
+    setIsOfflineMode(false);
+    setUser(null);
+    setShowLandingPage(true);
   };
 
   const handleExportCSV = () => {

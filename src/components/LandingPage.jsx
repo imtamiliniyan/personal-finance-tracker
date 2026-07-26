@@ -192,7 +192,7 @@ export default function LandingPage({ onLaunchCloud, onLaunchLocal }) {
         </p>
 
         <button
-          onClick={onLaunchApp}
+          onClick={onLaunchLocal}
           class="btn-primary"
           style={{ width: 'auto', padding: '15px 36px', fontSize: '16px', borderRadius: '12px', cursor: 'pointer' }}
         >

@@ -21,151 +21,32 @@ import Investments from './components/Investments';
 import LandingPage from './components/LandingPage';
 
 const STORAGE_KEY = 'fintrack-state-v1';
+const LAST_UID_KEY = 'fintrack-last-uid';
 
+// New accounts start on a blank ledger. Nothing here is tied to a real person:
+// every tab has its own "add your first ..." prompt so a first session is a
+// clean slate the user fills in themselves.
 const DEFAULT_STATE = {
-  userName: 'Tamil Iniyan',
+  userName: '',
   pin: null,
   webauthn: null,
-  goals: {
-    emergency: { label: 'Emergency Fund', current: 25000, target3: 153495, target6: 306990 },
-    vehicle: { label: 'Vehicle Fund', current: 0, targetLow: 140000, targetHigh: 180000 }
-  },
-  budget: [
-    { name: 'Rent', planned: 7800 },
-    { name: 'Wife (20% of retainer)', planned: 14000 },
-    { name: 'Mom support', planned: 7000 },
-    { name: 'EMI', planned: 5600 },
-    { name: 'Grocery', planned: 3500 },
-    { name: 'Cigarettes', planned: 3000 },
-    { name: 'Claude Pro', planned: 2000 },
-    { name: 'Electricity', planned: 1700 },
-    { name: 'Milk', planned: 1620 },
-    { name: 'Diaper', planned: 1500 },
-    { name: 'Mobile recharge', planned: 1050 },
-    { name: 'Facebook Verified', planned: 1050 },
-    { name: 'LPG', planned: 525 },
-    { name: 'Magalir Kuzhu', planned: 520 },
-    { name: 'YT Premium', planned: 300 }
-  ],
-  loans: [
-    {
-      id: 'loan_1',
-      type: 'emi',
-      name: 'Vehicle Loan / EMI',
-      lender: 'Canara Bank',
-      totalAmount: 168000,
-      emiAmount: 5600,
-      totalEmis: 30,
-      paidEmis: 12
-    },
-    {
-      id: 'gold_1',
-      type: 'gold',
-      name: 'KVB Gold Pledge #1',
-      lender: 'Karur Vysya Bank',
-      totalAmount: 150000,
-      monthlyInterest: 1250,
-      goldGrams: 24,
-      goldItems: '2 Chains, 1 Bangle',
-      principalPaid: 0
-    },
-    {
-      id: 'friend_1',
-      type: 'friend',
-      name: 'Friend Loan',
-      lender: 'Person1',
-      totalAmount: 10000,
-      amountPaid: 0
-    }
-  ],
-  investments: [
-    {
-      id: 'inv_1',
-      type: 'sip',
-      name: 'Nifty 50 Index Fund SIP',
-      investedAmount: 120000,
-      currentValue: 138500,
-      monthlySip: 10000,
-      notes: 'Zerodha Coin'
-    },
-    {
-      id: 'inv_2',
-      type: 'stocks',
-      name: 'Direct Equities Portfolio',
-      investedAmount: 250000,
-      currentValue: 285000,
-      monthlySip: 0,
-      notes: 'Groww / Zerodha'
-    },
-    {
-      id: 'inv_3',
-      type: 'fd',
-      name: 'KVB Fixed Deposit (7.2% p.a.)',
-      investedAmount: 100000,
-      currentValue: 107200,
-      monthlySip: 0,
-      notes: 'Karur Vysya Bank'
-    },
-    {
-      id: 'inv_4',
-      type: 'gold',
-      name: 'Sovereign Gold Bonds (SGB)',
-      investedAmount: 55000,
-      currentValue: 72000,
-      monthlySip: 0,
-      notes: '10 Grams Reserve Bank SGB'
-    }
-  ],
-  subscriptions: [
-    {
-      id: 'sub_1',
-      name: 'Mobile Recharge (84-Day Pack)',
-      amount: 1050,
-      frequency: 'quarterly',
-      billingDay: 5,
-      icon: '',
-      category: 'Mobile recharge',
-      lastPaidDate: ''
-    },
-    {
-      id: 'sub_2',
-      name: 'Claude Pro',
-      amount: 2000,
-      frequency: 'monthly',
-      billingDay: 15,
-      icon: '',
-      category: 'Claude Pro',
-      lastPaidDate: ''
-    },
-    {
-      id: 'sub_3',
-      name: 'YouTube Premium',
-      amount: 300,
-      frequency: 'monthly',
-      billingDay: 28,
-      icon: '',
-      category: 'YT Premium',
-      lastPaidDate: ''
-    },
-    {
-      id: 'sub_4',
-      name: 'Facebook Verified',
-      amount: 1050,
-      frequency: 'monthly',
-      billingDay: 10,
-      icon: '',
-      category: 'Facebook Verified',
-      lastPaidDate: ''
-    }
-  ],
+  goals: {},
+  budget: [],
+  loans: [],
+  investments: [],
+  subscriptions: [],
   transactions: []
 };
+
+const freshState = () => JSON.parse(JSON.stringify(DEFAULT_STATE));
 
 export default function App() {
   const [state, setState] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  // Set when the user asks to create or change their PIN from Settings.
+  const [pinSetup, setPinSetup] = useState(false);
 
   // Show Landing Page by default for visitors, or allow landing navigation
   const [showLandingPage, setShowLandingPage] = useState(() => {
@@ -184,6 +65,9 @@ export default function App() {
 
   // In-App Modal Dialog State
   const [modalConfig, setModalConfig] = useState({
+    // promptId changes on every openPrompt so chained prompts remount the modal
+    // with a fresh input instead of carrying the previous answer over.
+    promptId: 0,
     isOpen: false,
     title: '',
     message: '',
@@ -200,7 +84,8 @@ export default function App() {
   }, []);
 
   const openPrompt = useCallback(({ title, message, defaultValue = '', placeholder = '', type = 'prompt', onConfirm }) => {
-    setModalConfig({
+    setModalConfig((prev) => ({
+      promptId: prev.promptId + 1,
       isOpen: true,
       title,
       message,
@@ -208,10 +93,10 @@ export default function App() {
       placeholder,
       type,
       onConfirm: (val) => {
-        setModalConfig((prev) => ({ ...prev, isOpen: false }));
+        setModalConfig((cur) => ({ ...cur, isOpen: false }));
         if (onConfirm) onConfirm(val);
       }
-    });
+    }));
   }, []);
 
   const closeModal = useCallback(() => {
@@ -227,15 +112,12 @@ export default function App() {
     } catch (e) {}
 
     const initialState = Object.assign({}, DEFAULT_STATE, loaded || {});
-    if (!initialState.userName) initialState.userName = 'Tamil Iniyan';
-    if (!initialState.goals) initialState.goals = JSON.parse(JSON.stringify(DEFAULT_STATE.goals));
-    if (!initialState.budget) initialState.budget = JSON.parse(JSON.stringify(DEFAULT_STATE.budget));
-    if (!initialState.loans) initialState.loans = JSON.parse(JSON.stringify(DEFAULT_STATE.loans));
-    if (!initialState.investments || !Array.isArray(initialState.investments) || initialState.investments.length === 0) {
-      initialState.investments = JSON.parse(JSON.stringify(DEFAULT_STATE.investments));
-    }
-    if (!initialState.subscriptions) initialState.subscriptions = JSON.parse(JSON.stringify(DEFAULT_STATE.subscriptions));
-    if (!initialState.transactions) initialState.transactions = [];
+    if (!initialState.goals) initialState.goals = {};
+    if (!Array.isArray(initialState.budget)) initialState.budget = [];
+    if (!Array.isArray(initialState.loans)) initialState.loans = [];
+    if (!Array.isArray(initialState.investments)) initialState.investments = [];
+    if (!Array.isArray(initialState.subscriptions)) initialState.subscriptions = [];
+    if (!Array.isArray(initialState.transactions)) initialState.transactions = [];
 
     setState(initialState);
 
@@ -251,21 +133,36 @@ export default function App() {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
       if (currentUser) {
+        const previousUid = localStorage.getItem(LAST_UID_KEY);
         try {
           const docRef = doc(db, 'users', currentUser.uid);
           const snap = await getDoc(docRef);
           if (snap.exists() && snap.data()?.data) {
             const cloudState = snap.data().data;
-            setState((prev) => {
+            setState(() => {
               const updated = Object.assign({}, DEFAULT_STATE, cloudState);
-              if (!updated.userName) updated.userName = 'Tamil Iniyan';
-              if (!updated.investments || updated.investments.length === 0) {
-                updated.investments = JSON.parse(JSON.stringify(DEFAULT_STATE.investments));
-              }
               localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
               return updated;
             });
+          } else if (previousUid && previousUid !== currentUser.uid) {
+            // A different account was signed in on this device. Never let their
+            // ledger become this account's starting template.
+            setState(() => {
+              const blank = freshState();
+              blank.userName = (currentUser.email || '').split('@')[0] || '';
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(blank));
+              return blank;
+            });
+          } else {
+            // First cloud save for this account: adopt whatever is on this
+            // device (local-mode data this same person just entered).
+            setState((prev) => {
+              const seeded = prev ? { ...prev } : freshState();
+              if (!seeded.userName) seeded.userName = (currentUser.email || '').split('@')[0] || '';
+              return seeded;
+            });
           }
+          localStorage.setItem(LAST_UID_KEY, currentUser.uid);
         } catch (err) {
           console.warn('Firestore cloud sync notice:', err);
         }
@@ -334,8 +231,8 @@ export default function App() {
     openPrompt({
       title: 'Edit Account Holder Name',
       message: 'Enter your name to reflect on printed statements and exported Markdown reports:',
-      defaultValue: state?.userName || 'Tamil Iniyan',
-      placeholder: 'e.g. Tamil Iniyan',
+      defaultValue: state?.userName || '',
+      placeholder: 'e.g. Alex Fernandes',
       type: 'prompt',
       onConfirm: (newName) => {
         const trimmed = (newName || '').trim();
@@ -1296,6 +1193,7 @@ export default function App() {
 
   const handleLogout = async () => {
     setShowSettings(false);
+    const wasSignedIn = !!(isFirebaseConfigured && auth && auth.currentUser);
     if (isFirebaseConfigured && auth) {
       try {
         await signOut(auth);
@@ -1303,9 +1201,17 @@ export default function App() {
         console.error('Sign out error:', e);
       }
     }
-    // Clear offline mode flag and reset to landing/auth screen
     localStorage.removeItem('fintrack-offline-mode');
     localStorage.removeItem('fintrack-visited-app');
+    // Signing out of a cloud account drops the cached copy of that account's
+    // ledger (it lives in Firestore), so the next person to use this device
+    // starts blank instead of inheriting someone else's data. Local-only mode
+    // has no cloud copy, so its data stays put.
+    if (wasSignedIn) {
+      localStorage.removeItem(STORAGE_KEY);
+      setState(freshState());
+      setIsUnlocked(true);
+    }
     setIsOfflineMode(false);
     setUser(null);
     setShowLandingPage(true);
@@ -1411,7 +1317,30 @@ export default function App() {
     );
   }
 
-  // 3. Render LockScreen if PIN or biometrics are configured
+  // 3a. Creating or changing a PIN from Settings: enter it, then confirm it.
+  if (pinSetup) {
+    return (
+      <LockScreen
+        key={state.pin ? 'pin-change' : 'pin-setup'}
+        mode={state.pin ? 'change' : 'setup'}
+        state={state}
+        onUnlockSuccess={() => {
+          setPinSetup(false);
+          setIsUnlocked(true);
+        }}
+        onSavePin={(newPin) => {
+          updateState((prev) => ({ ...prev, pin: newPin }));
+          showToast('PIN saved — you will be asked for it next time');
+        }}
+        onSkipPin={() => {
+          setPinSetup(false);
+          setIsUnlocked(true);
+        }}
+      />
+    );
+  }
+
+  // 3b. Render LockScreen if PIN or biometrics are configured
   if (!isUnlocked && (state.pin || state.webauthn?.enabled)) {
     return (
       <LockScreen
@@ -1513,6 +1442,7 @@ export default function App() {
               <Budget
                 state={state}
                 onDeleteBudgetItem={handleDeleteBudgetItem}
+                onAddBudgetItem={handleAddBudgetItem}
               />
             )}
             {activeTab === 'timeline' && <Trends state={state} />}
@@ -1531,7 +1461,7 @@ export default function App() {
           onToggleBiometrics={handleToggleBiometrics}
           onChangePin={() => {
             setShowSettings(false);
-            setIsUnlocked(false);
+            setPinSetup(true);
           }}
           onRemovePin={() => {
             updateState((prev) => ({ ...prev, pin: null }));
@@ -1564,6 +1494,7 @@ export default function App() {
 
       {/* In-App Passbook Styled Prompt/Confirm Modal Popup */}
       <PromptModal
+        key={modalConfig.promptId}
         isOpen={modalConfig.isOpen}
         title={modalConfig.title}
         message={modalConfig.message}

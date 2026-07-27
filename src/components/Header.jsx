@@ -12,8 +12,18 @@ export default function Header({ activeTab, onOpenSettings, onAddClick }) {
     timeline: 'Trends'
   };
 
+  // Tabs where the header "+" adds an item to that tab rather than logging a
+  // transaction. Labels are per-tab so the desktop button says what it does.
+  const addLabels = {
+    goals: '+ New Goal',
+    budget: '+ New Category',
+    loans: '+ Add Loan / Pledge',
+    calendar: '+ Add Subscription',
+    investments: '+ Add Investment'
+  };
+
   const currentTitle = titles[activeTab] || 'Overview';
-  const showAddBtn = activeTab === 'goals' || activeTab === 'budget' || activeTab === 'loans' || activeTab === 'calendar' || activeTab === 'investments';
+  const contextualAddLabel = addLabels[activeTab];
 
   return (
     <>
@@ -21,7 +31,7 @@ export default function Header({ activeTab, onOpenSettings, onAddClick }) {
       <header class="top">
         <div class="eyebrow">Personal Ledger</div>
         <h1>{currentTitle}</h1>
-        {showAddBtn && (
+        {contextualAddLabel && (
           <button class="settings-btn" onClick={onAddClick} style={{ right: '78px', display: 'flex' }}>
             + Add
           </button>
@@ -39,7 +49,7 @@ export default function Header({ activeTab, onOpenSettings, onAddClick }) {
         </div>
         <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
           <button class="btn-primary" onClick={onAddClick} style={{ padding: '8px 16px', fontSize: '13px', width: 'auto' }}>
-            + Log Transaction
+            {contextualAddLabel || '+ Log Transaction'}
           </button>
         </div>
       </header>

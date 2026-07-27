@@ -52,7 +52,7 @@ export default function SettingsModal({
         <div class="settings-item">
           <span>Account Holder Name</span>
           <button onClick={onChangeName}>
-            {state?.userName || 'Tamil Iniyan'} (Edit)
+            {state?.userName || 'Set your name'} (Edit)
           </button>
         </div>
 

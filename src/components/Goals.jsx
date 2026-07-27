@@ -21,9 +21,19 @@ export default function Goals({ state, onUpdateGoal, onAddContribution, onAddGoa
 
   return (
     <section class="tab active">
+      {/* Header Actions */}
+      <div class="card" style={{ padding: '14px 18px', marginBottom: '14px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h2 style={{ margin: 0 }}>Savings Goals</h2>
+          <button type="button" class="btn-primary" onClick={onAddGoal} style={{ width: 'auto', padding: '8px 16px', fontSize: '13px' }}>
+            + New Goal
+          </button>
+        </div>
+      </div>
+
       {keys.length === 0 ? (
         <div class="card">
-          <div class="empty-note">No goals yet, tap + above to add one.</div>
+          <div class="empty-note">No goals yet. Tap + New Goal to set your first savings target.</div>
         </div>
       ) : (
         keys.map((key) => {

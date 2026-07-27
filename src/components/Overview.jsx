@@ -48,7 +48,7 @@ export default function Overview({ state, onDeleteTx, searchInputRef, showToast 
 
   const recentList = filteredTransactions;
 
-  const userName = state?.userName || 'Tamil Iniyan';
+  const userName = state?.userName || 'Account Holder';
 
   const inr = (n) => '₹' + Math.round(n || 0).toLocaleString('en-IN');
 

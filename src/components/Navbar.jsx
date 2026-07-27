@@ -1,7 +1,7 @@
 import React from 'react';
 
 export default function Navbar({ activeTab, setActiveTab, onOpenSettings, onOpenLanding, state }) {
-  const userName = state?.userName || 'Tamil Iniyan';
+  const userName = state?.userName || 'Account Holder';
 
   const tabs = [
     { key: 'overview', label: 'Overview', ico: '▤' },

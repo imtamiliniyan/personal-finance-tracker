@@ -141,9 +141,9 @@ export default function LockScreen({ mode, state, onUnlockSuccess, onSavePin, on
         )}
       </div>
 
-      {pinStateMode === 'setup' && (
+      {pinStateMode !== 'unlock' && (
         <button type="button" class="lock-skip" onClick={onSkipPin}>
-          Use without a PIN
+          {mode === 'change' ? 'Cancel, keep current PIN' : 'Use without a PIN'}
         </button>
       )}
 

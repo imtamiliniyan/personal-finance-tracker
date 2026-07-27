@@ -48,6 +48,13 @@ export default function App() {
   // Set when the user asks to create or change their PIN from Settings.
   const [pinSetup, setPinSetup] = useState(false);
 
+  // Mirrors `state` for effects that need the latest value without adding
+  // it to a dependency array (which would re-subscribe the auth observer).
+  const stateRef = useRef(null);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
   // Show Landing Page by default for visitors, or allow landing navigation
   const [showLandingPage, setShowLandingPage] = useState(() => {
     return localStorage.getItem('fintrack-visited-app') !== 'true';
@@ -118,14 +125,24 @@ export default function App() {
 
     setState(initialState);
 
-    if (!initialState.pin && !initialState.webauthn?.enabled) {
-      setIsUnlocked(true);
+    // Local-only mode has no cloud account to wait on, so this local read is
+    // already the final word on whether a lock is configured. When Firebase
+    // is configured, defer that decision to the auth observer below instead -
+    // deciding "unlocked" here would race an async cloud fetch that might
+    // still deliver a PIN/biometric flag set from another device, and once
+    // isUnlocked flips true nothing here ever flips it back.
+    if (!isFirebaseConfigured) {
+      if (!initialState.pin && !initialState.webauthn?.enabled) {
+        setIsUnlocked(true);
+      }
     }
   }, []);
 
   // 2. Auth Observer & Sync
   useEffect(() => {
     if (!isFirebaseConfigured || !auth) return;
+
+    const hasLock = (s) => !!(s?.pin || s?.webauthn?.enabled);
 
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
@@ -136,33 +153,39 @@ export default function App() {
           const snap = await getDoc(docRef);
           if (snap.exists() && snap.data()?.data) {
             const cloudState = snap.data().data;
-            setState(() => {
-              const updated = Object.assign({}, DEFAULT_STATE, cloudState);
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-              return updated;
-            });
+            const updated = Object.assign({}, DEFAULT_STATE, cloudState);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+            setState(updated);
+            setIsUnlocked(!hasLock(updated));
           } else if (previousUid && previousUid !== currentUser.uid) {
             // A different account was signed in on this device. Never let their
             // ledger become this account's starting template.
-            setState(() => {
-              const blank = freshState();
-              blank.userName = (currentUser.email || '').split('@')[0] || '';
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(blank));
-              return blank;
-            });
+            const blank = freshState();
+            blank.userName = (currentUser.email || '').split('@')[0] || '';
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(blank));
+            setState(blank);
+            setIsUnlocked(true);
           } else {
             // First cloud save for this account: adopt whatever is on this
             // device (local-mode data this same person just entered).
-            setState((prev) => {
-              const seeded = prev ? { ...prev } : freshState();
-              if (!seeded.userName) seeded.userName = (currentUser.email || '').split('@')[0] || '';
-              return seeded;
-            });
+            const prev = stateRef.current;
+            const seeded = prev ? { ...prev } : freshState();
+            if (!seeded.userName) seeded.userName = (currentUser.email || '').split('@')[0] || '';
+            setState(seeded);
+            setIsUnlocked(!hasLock(seeded));
           }
           localStorage.setItem(LAST_UID_KEY, currentUser.uid);
         } catch (err) {
           console.warn('Firestore cloud sync notice:', err);
+          // Cloud fetch failed (offline, etc.) - decide the lock from
+          // whatever's cached locally rather than leaving isUnlocked at
+          // whatever stale value a previous session left behind.
+          setIsUnlocked(!hasLock(stateRef.current));
         }
+      } else {
+        // Signed out, or continuing in local-only mode: fall back to
+        // whatever's cached locally for this device.
+        setIsUnlocked(!hasLock(stateRef.current));
       }
     });
 

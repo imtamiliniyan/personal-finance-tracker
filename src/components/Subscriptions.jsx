@@ -154,6 +154,7 @@ export default function Subscriptions({
                 key={`day-${d}`}
                 style={{
                   minHeight: '52px',
+                  minWidth: 0,
                   background: isToday ? 'rgba(169, 129, 43, 0.15)' : 'var(--paper-2)',
                   border: isToday ? '1.5px solid var(--brass)' : '1px solid var(--line)',
                   borderRadius: '8px',

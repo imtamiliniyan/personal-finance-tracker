@@ -36,4 +36,4 @@ if (isFirebaseConfigured) {
   }
 }
 
-export { app, auth, db, GoogleAuthProvider };
+export { auth, db, GoogleAuthProvider };

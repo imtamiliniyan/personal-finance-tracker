@@ -77,7 +77,7 @@ export default function Trends({ state }) {
   const netAmount = activeData.income - activeData.expense - activeData.saved;
 
   return (
-    <section class="tab active">
+    <section>
       <div class="card">
         <h2>Compare over time</h2>
         
@@ -133,7 +133,6 @@ export default function Trends({ state }) {
                 chartData.map((d, i) => (
                   <circle
                     key={`${typeKey}-${i}`}
-                    class="tchart-dot"
                     cx={xFor(i).toFixed(1)}
                     cy={yFor(d[typeKey]).toFixed(1)}
                     r="4"

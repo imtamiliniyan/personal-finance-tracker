@@ -30,7 +30,7 @@ export default function Investments({
   });
 
   return (
-    <section class="tab active">
+    <section>
       {/* Top Hero Summary */}
       <div class="hero" style={{ background: 'var(--paper)', marginBottom: '16px' }}>
         <div class="month">Wealth & Portfolio Summary</div>

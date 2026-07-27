@@ -230,17 +230,6 @@ body {
   .desktop-side-panel {
     display: none !important;
   }
-  .shortcut-badge {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    font-weight: 700;
-    background: var(--ink);
-    color: var(--paper);
-    border: 1px solid var(--brass);
-    padding: 2px 6px;
-    border-radius: 4px;
-    display: inline-block;
-  }
 }
 
 /* ---------- In-App Native Prompt/Confirm Modal Popup ---------- */

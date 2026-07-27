@@ -7,7 +7,6 @@ export default function SettingsModal({
   onChangePin,
   onRemovePin,
   onChangeName,
-  onOpenLanding,
   onLogout,
   onExportCSV,
   onImportJSON,

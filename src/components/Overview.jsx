@@ -110,7 +110,7 @@ export default function Overview({ state, onDeleteTx, searchInputRef, showToast 
   };
 
   return (
-    <section class="tab active">
+    <section>
       {/* Printable Statement Container for @media print */}
       <div class="print-statement-header" style={{ display: 'none' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #16241F', paddingBottom: '12px', marginBottom: '16px' }}>

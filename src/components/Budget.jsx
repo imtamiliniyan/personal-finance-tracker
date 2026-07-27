@@ -18,7 +18,7 @@ export default function Budget({ state, onDeleteBudgetItem, onAddBudgetItem }) {
   const totalPlanned = useMemo(() => budgetList.reduce((s, b) => s + b.planned, 0), [budgetList]);
 
   return (
-    <section class="tab active">
+    <section>
       <div class="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
           <h2 style={{ margin: 0 }}>Monthly Budget</h2>

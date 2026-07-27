@@ -82,7 +82,7 @@ export default function Subscriptions({
   });
 
   return (
-    <section class="tab active">
+    <section>
       {/* Top Hero Summary */}
       <div class="hero" style={{ background: 'var(--paper)', marginBottom: '16px' }}>
         <div class="month">Subscriptions & Recurring Bills</div>

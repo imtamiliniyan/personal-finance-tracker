@@ -134,7 +134,7 @@ export default function AddTransaction({ state, onSaveTx, showToast }) {
   };
 
   return (
-    <section class="tab active">
+    <section>
       <div class="card">
         <h2>Log transaction</h2>
         <div class="segmented">

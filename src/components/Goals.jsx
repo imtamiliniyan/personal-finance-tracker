@@ -20,7 +20,7 @@ export default function Goals({ state, onUpdateGoal, onAddContribution, onAddGoa
   };
 
   return (
-    <section class="tab active">
+    <section>
       {/* Header Actions */}
       <div class="card" style={{ padding: '14px 18px', marginBottom: '14px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

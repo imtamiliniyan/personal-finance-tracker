@@ -18,7 +18,6 @@ export default function SidePanel({ state }) {
     else if (t.type === 'goal') saved += t.amount || 0;
   });
 
-  const fixedTotal = (state.budget || []).reduce((acc, item) => acc + (item.planned || 0), 0);
   const free = Math.max(0, income - expense - saved);
   const savingsRate = income > 0 ? Math.round(((saved + free) / income) * 100) : 0;
 

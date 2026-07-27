@@ -55,9 +55,6 @@ export default function App() {
   const [showAuthPage, setShowAuthPage] = useState(false);
 
   const [user, setUser] = useState(null);
-  const [isOfflineMode, setIsOfflineMode] = useState(
-    () => localStorage.getItem('fintrack-offline-mode') === 'true' || !isFirebaseConfigured
-  );
 
   const [toastMessage, setToastMessage] = useState('');
   const [showToastBar, setShowToastBar] = useState(false);
@@ -251,8 +248,6 @@ export default function App() {
       return;
     }
     localStorage.setItem('fintrack-visited-app', 'true');
-    localStorage.removeItem('fintrack-offline-mode');
-    setIsOfflineMode(false);
     setShowLandingPage(false);
     setShowAuthPage(true);
   };
@@ -260,8 +255,6 @@ export default function App() {
   // Launch local version: skip auth, store in browser only
   const handleLaunchLocal = () => {
     localStorage.setItem('fintrack-visited-app', 'true');
-    localStorage.setItem('fintrack-offline-mode', 'true');
-    setIsOfflineMode(true);
     setShowLandingPage(false);
     setShowAuthPage(false);
   };
@@ -1201,7 +1194,6 @@ export default function App() {
         console.error('Sign out error:', e);
       }
     }
-    localStorage.removeItem('fintrack-offline-mode');
     localStorage.removeItem('fintrack-visited-app');
     // Signing out of a cloud account drops the cached copy of that account's
     // ledger (it lives in Firestore), so the next person to use this device
@@ -1212,7 +1204,6 @@ export default function App() {
       setState(freshState());
       setIsUnlocked(true);
     }
-    setIsOfflineMode(false);
     setUser(null);
     setShowLandingPage(true);
   };
@@ -1299,10 +1290,7 @@ export default function App() {
     return (
       <AuthPage
         onContinueOffline={handleLaunchLocal}
-        onAuthSuccess={() => {
-          setShowAuthPage(false);
-          setIsOfflineMode(false);
-        }}
+        onAuthSuccess={() => setShowAuthPage(false)}
       />
     );
   }
@@ -1482,7 +1470,7 @@ export default function App() {
               message: 'This clears all transactions, goals, and budget edits on this device. Continue?',
               type: 'confirm',
               onConfirm: () => {
-                updateState(JSON.parse(JSON.stringify(DEFAULT_STATE)));
+                updateState(freshState());
                 setShowSettings(false);
                 showToast('Reset done');
               }

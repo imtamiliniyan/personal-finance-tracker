@@ -18,7 +18,6 @@ export default function Loans({
 
   // Summary Metrics
   let totalLoanValue = 0;
-  let totalEmisSum = 0;
   let emiPaidSum = 0;
   let pendingValueToPay = 0;
 
@@ -43,14 +42,13 @@ export default function Loans({
       const pendingVal = Math.max(0, totalVal - paidVal);
 
       totalLoanValue += totalVal;
-      totalEmisSum += totalEmis * emiAmt;
       emiPaidSum += paidVal;
       pendingValueToPay += pendingVal;
     }
   });
 
   return (
-    <section class="tab active">
+    <section>
       {/* Top Hero Summary Card */}
       <div class="hero" style={{ background: 'var(--paper)', marginBottom: '16px' }}>
         <div class="month">Loan & Gold Pledge Closure Tracker</div>

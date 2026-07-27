@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 
 export default function PromptModal({
   isOpen,
@@ -10,11 +10,9 @@ export default function PromptModal({
   onConfirm,
   onCancel
 }) {
+  // App remounts this component per prompt (key={promptId}), so initialising
+  // from defaultValue here is enough - no sync effect needed.
   const [value, setValue] = useState(defaultValue);
-
-  useEffect(() => {
-    setValue(defaultValue);
-  }, [defaultValue, isOpen]);
 
   if (!isOpen) return null;
 

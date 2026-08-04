@@ -58,13 +58,17 @@ function donutSlicePath(cx, cy, r, ri, startAngle, endAngle) {
   ].join(' ');
 }
 
-export default function Trends({ state, selectedMonth }) {
+export default function Trends({ state, selectedMonth, onStepMonth }) {
   const [granularity, setGranularity] = useState('monthly'); // weekly | monthly | yearly
   const [viewMode, setViewMode] = useState('graph'); // graph | bars | category
   const [selectedCaptionIndex, setSelectedCaptionIndex] = useState(null);
   const [highlightedCategory, setHighlightedCategory] = useState(null);
 
   const inr = (n) => '₹' + Math.round(n || 0).toLocaleString('en-IN');
+
+  const monthLabel = selectedMonth
+    ? new Date(selectedMonth + '-01').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
+    : '';
 
   const isoWeekStart = (d) => {
     const date = new Date(d);
@@ -118,18 +122,29 @@ export default function Trends({ state, selectedMonth }) {
   );
 
   // --- Category donut data ---
-  // Uses the same time window as the existing views (last N periods per granularity)
+  // Uses selected month or year if custom selected, or last 8 weeks for weekly
   const categoryData = useMemo(() => {
-    const limit = granularity === 'weekly' ? 8 : granularity === 'monthly' ? 6 : 5;
-    const sorted = Object.keys(buckets).sort();
-    const windowKeys = new Set(sorted.slice(-limit));
-
     const catTotals = {};
-    (state?.transactions || []).forEach((t) => {
+    const txs = state?.transactions || [];
+
+    txs.forEach((t) => {
       if (t.type !== 'expense') return;
-      const { key } = periodInfo(t.date, granularity);
-      if (!windowKeys.has(key)) return;
-      catTotals[t.category] = (catTotals[t.category] || 0) + (t.amount || 0);
+
+      if (granularity === 'weekly') {
+        const limit = 8;
+        const sorted = Object.keys(buckets).sort();
+        const windowKeys = new Set(sorted.slice(-limit));
+        const { key } = periodInfo(t.date, 'weekly');
+        if (!windowKeys.has(key)) return;
+        catTotals[t.category] = (catTotals[t.category] || 0) + (t.amount || 0);
+      } else if (granularity === 'monthly') {
+        if ((t.date || '').slice(0, 7) !== selectedMonth) return;
+        catTotals[t.category] = (catTotals[t.category] || 0) + (t.amount || 0);
+      } else if (granularity === 'yearly') {
+        const selectedYear = selectedMonth.slice(0, 4);
+        if ((t.date || '').slice(0, 4) !== selectedYear) return;
+        catTotals[t.category] = (catTotals[t.category] || 0) + (t.amount || 0);
+      }
     });
 
     const entries = Object.entries(catTotals)
@@ -139,7 +154,7 @@ export default function Trends({ state, selectedMonth }) {
 
     const grandTotal = entries.reduce((s, e) => s + e.total, 0);
     return { entries, grandTotal };
-  }, [state, granularity, buckets]);
+  }, [state, granularity, buckets, selectedMonth]);
 
   // --- SVG donut chart ---
   const donutSvg = useMemo(() => {
@@ -223,114 +238,140 @@ export default function Trends({ state, selectedMonth }) {
 
         {/* =================== CATEGORY / DONUT VIEW =================== */}
         {viewMode === 'category' ? (
-          categoryData.entries.length === 0 ? (
-            <div class="empty-note">No expense transactions in the {granularityLabel}.</div>
-          ) : (
-            <div style={{ marginTop: '14px' }}>
-              <div style={{ fontSize: '11.5px', color: 'var(--muted)', marginBottom: '12px', fontFamily: 'var(--font-mono)' }}>
-                Expenses · {granularityLabel}
+          <div style={{ marginTop: '14px' }}>
+            {granularity === 'weekly' ? (
+              <div style={{ fontSize: '11.5px', color: 'var(--muted)', marginBottom: '12px', fontFamily: 'var(--font-mono)', textAlign: 'center' }}>
+                Expenses · last 8 weeks
               </div>
+            ) : granularity === 'monthly' ? (
+              <div style={{ display: 'flex', justifyContent: 'center', width: '100%', marginBottom: '14px' }}>
+                <div class="month-nav">
+                  <button type="button" class="month-nav-arrow" onClick={() => onStepMonth(-1)} title="Previous month" aria-label="Previous month">‹</button>
+                  <span class="month-nav-label">{monthLabel}</span>
+                  <button type="button" class="month-nav-arrow" onClick={() => onStepMonth(1)} title="Next month" aria-label="Next month">›</button>
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', justifyContent: 'center', width: '100%', marginBottom: '14px' }}>
+                <div class="month-nav">
+                  <button type="button" class="month-nav-arrow" onClick={() => onStepMonth(-12)} title="Previous year" aria-label="Previous year">‹</button>
+                  <span class="month-nav-label">{selectedMonth.slice(0, 4)}</span>
+                  <button type="button" class="month-nav-arrow" onClick={() => onStepMonth(12)} title="Next year" aria-label="Next year">›</button>
+                </div>
+              </div>
+            )}
 
-              {/* SVG Donut */}
-              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}>
-                <svg viewBox="0 0 240 240" width="220" height="220" style={{ overflow: 'visible' }}>
-                  {/* Slice paths */}
-                  {donutSvg && donutSvg.slices.map((slice, i) => (
-                    <path
-                      key={i}
-                      d={slice.path}
-                      fill={slice.color}
-                      opacity={highlightedCategory === null || highlightedCategory === slice.category ? 1 : 0.25}
-                      style={{ cursor: 'pointer', transition: 'opacity 0.2s' }}
-                      onClick={() => setHighlightedCategory(
-                        highlightedCategory === slice.category ? null : slice.category
-                      )}
-                    >
-                      <title>{slice.category}: {inr(slice.total)} ({slice.pct}%)</title>
-                    </path>
-                  ))}
+            {categoryData.entries.length === 0 ? (
+              <div class="empty-note" style={{ marginTop: '20px' }}>
+                {granularity === 'weekly'
+                  ? 'No expense transactions in the last 8 weeks.'
+                  : granularity === 'monthly'
+                    ? `No expense transactions in ${monthLabel}.`
+                    : `No expense transactions in ${selectedMonth.slice(0, 4)}.`}
+              </div>
+            ) : (
+              <div>
+                {/* SVG Donut */}
+                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}>
+                  <svg viewBox="0 0 240 240" width="220" height="220" style={{ overflow: 'visible' }}>
+                    {/* Slice paths */}
+                    {donutSvg && donutSvg.slices.map((slice, i) => (
+                      <path
+                        key={i}
+                        d={slice.path}
+                        fill={slice.color}
+                        opacity={highlightedCategory === null || highlightedCategory === slice.category ? 1 : 0.25}
+                        style={{ cursor: 'pointer', transition: 'opacity 0.2s' }}
+                        onClick={() => setHighlightedCategory(
+                          highlightedCategory === slice.category ? null : slice.category
+                        )}
+                      >
+                        <title>{slice.category}: {inr(slice.total)} ({slice.pct}%)</title>
+                      </path>
+                    ))}
 
-                  {/* Center text */}
-                  {donutSvg && (
-                    <>
-                      <text
-                        x={donutSvg.cx}
-                        y={donutSvg.cy - 8}
-                        textAnchor="middle"
-                        fontSize="11"
-                        fill="var(--muted)"
-                        fontFamily="IBM Plex Mono, monospace"
-                        fontWeight="500"
-                      >
-                        {highlightedCategory
-                          ? (highlightedCategory.length > 14 ? highlightedCategory.slice(0, 13) + '…' : highlightedCategory)
-                          : 'total spend'}
-                      </text>
-                      <text
-                        x={donutSvg.cx}
-                        y={donutSvg.cy + 10}
-                        textAnchor="middle"
-                        fontSize="17"
-                        fontWeight="700"
-                        fill="var(--ink)"
-                        fontFamily="Fraunces, serif"
-                      >
-                        {highlightedCategory
-                          ? inr(categoryData.entries.find(e => e.category === highlightedCategory)?.total || 0)
-                          : inr(categoryData.grandTotal)}
-                      </text>
-                      {highlightedCategory && (
+                    {/* Center text */}
+                    {donutSvg && (
+                      <>
                         <text
                           x={donutSvg.cx}
-                          y={donutSvg.cy + 26}
+                          y={donutSvg.cy - 8}
                           textAnchor="middle"
-                          fontSize="10"
+                          fontSize="11"
                           fill="var(--muted)"
                           fontFamily="IBM Plex Mono, monospace"
+                          fontWeight="500"
                         >
-                          {categoryData.entries.find(e => e.category === highlightedCategory)
-                            ? Math.round((categoryData.entries.find(e => e.category === highlightedCategory).total / categoryData.grandTotal) * 100) + '% of total'
-                            : ''}
+                          {highlightedCategory
+                            ? (highlightedCategory.length > 14 ? highlightedCategory.slice(0, 13) + '…' : highlightedCategory)
+                            : 'total spend'}
                         </text>
-                      )}
-                    </>
-                  )}
-                </svg>
-              </div>
-
-              {/* Horizontal wrapping legend — colored square + name, like reference image */}
-              <div class="donut-legend-grid">
-                {categoryData.entries.map((entry, i) => {
-                  const color = getSliceColor(i);
-                  const isHL = highlightedCategory === entry.category;
-                  return (
-                    <button
-                      key={entry.category}
-                      class="donut-leg-chip"
-                      style={{
-                        opacity: highlightedCategory === null || isHL ? 1 : 0.45,
-                        fontWeight: isHL ? 700 : 400,
-                      }}
-                      onClick={() => setHighlightedCategory(isHL ? null : entry.category)}
-                      title={inr(entry.total)}
-                    >
-                      <span class="donut-swatch" style={{ background: color }} />
-                      <span class="donut-chip-name">
-                        {entry.category}
-                        <span class="donut-chip-pct"> · {Math.round((entry.total / categoryData.grandTotal) * 100)}%</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {highlightedCategory && (
-                <div style={{ marginTop: '8px', fontSize: '11px', color: 'var(--muted)', textAlign: 'center' }}>
-                  Tap again to deselect · {inr(categoryData.entries.find(e => e.category === highlightedCategory)?.total || 0)}
+                        <text
+                          x={donutSvg.cx}
+                          y={donutSvg.cy + 10}
+                          textAnchor="middle"
+                          fontSize="17"
+                          fontWeight="700"
+                          fill="var(--ink)"
+                          fontFamily="Fraunces, serif"
+                        >
+                          {highlightedCategory
+                            ? inr(categoryData.entries.find(e => e.category === highlightedCategory)?.total || 0)
+                            : inr(categoryData.grandTotal)}
+                        </text>
+                        {highlightedCategory && (
+                          <text
+                            x={donutSvg.cx}
+                            y={donutSvg.cy + 26}
+                            textAnchor="middle"
+                            fontSize="10"
+                            fill="var(--muted)"
+                            fontFamily="IBM Plex Mono, monospace"
+                          >
+                            {categoryData.entries.find(e => e.category === highlightedCategory)
+                              ? Math.round((categoryData.entries.find(e => e.category === highlightedCategory).total / categoryData.grandTotal) * 100) + '% of total'
+                              : ''}
+                          </text>
+                        )}
+                      </>
+                    )}
+                  </svg>
                 </div>
-              )}
-            </div>
-          )
+
+                {/* Horizontal wrapping legend — colored square + name, like reference image */}
+                <div class="donut-legend-grid">
+                  {categoryData.entries.map((entry, i) => {
+                    const color = getSliceColor(i);
+                    const isHL = highlightedCategory === entry.category;
+                    return (
+                      <button
+                        key={entry.category}
+                        class="donut-leg-chip"
+                        style={{
+                          opacity: highlightedCategory === null || isHL ? 1 : 0.45,
+                          fontWeight: isHL ? 700 : 400,
+                        }}
+                        onClick={() => setHighlightedCategory(isHL ? null : entry.category)}
+                        title={inr(entry.total)}
+                      >
+                        <span class="donut-swatch" style={{ background: color }} />
+                        <span class="donut-chip-name">
+                          {entry.category}
+                          <span class="donut-chip-pct"> · {Math.round((entry.total / categoryData.grandTotal) * 100)}%</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {highlightedCategory && (
+                  <div style={{ marginTop: '8px', fontSize: '11px', color: 'var(--muted)', textAlign: 'center' }}>
+                    Tap again to deselect · {inr(categoryData.entries.find(e => e.category === highlightedCategory)?.total || 0)}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         ) : chartData.length === 0 ? (
           <div class="empty-note">Log a few transactions to see trends here.</div>
         ) : viewMode === 'graph' ? (

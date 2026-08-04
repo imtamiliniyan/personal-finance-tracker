@@ -329,6 +329,10 @@ export default function App() {
     setSelectedMonth((m) => stepMonth(m || new Date().toISOString().slice(0, 7), 1));
   }, []);
 
+  const handleStepMonth = useCallback((delta) => {
+    setSelectedMonth((m) => stepMonth(m || new Date().toISOString().slice(0, 7), delta));
+  }, []);
+
   // Handlers
   const handleSaveTransaction = (tx) => {
     updateState((prev) => ({
@@ -1539,6 +1543,7 @@ export default function App() {
               <Trends
                 state={state}
                 selectedMonth={selectedMonth || new Date().toISOString().slice(0, 7)}
+                onStepMonth={handleStepMonth}
               />
             )}
           </div>

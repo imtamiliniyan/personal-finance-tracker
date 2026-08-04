@@ -72,15 +72,7 @@ export default function App() {
     return localStorage.getItem('fintrack-theme') === 'dark';
   });
 
-  useEffect(() => {
-    if (isDarkMode) {
-      document.body.classList.add('dark-mode');
-      localStorage.setItem('fintrack-theme', 'dark');
-    } else {
-      document.body.classList.remove('dark-mode');
-      localStorage.setItem('fintrack-theme', 'light');
-    }
-  }, [isDarkMode]);
+
 
   // Mirrors `state` for effects that need the latest value without adding
   // it to a dependency array (which would re-subscribe the auth observer).
@@ -93,6 +85,20 @@ export default function App() {
   const [showLandingPage, setShowLandingPage] = useState(() => {
     return localStorage.getItem('fintrack-visited-app') !== 'true';
   });
+
+  useEffect(() => {
+    localStorage.setItem('fintrack-theme', isDarkMode ? 'dark' : 'light');
+  }, [isDarkMode]);
+
+  useEffect(() => {
+    const shouldBeDark = isDarkMode && !showLandingPage && isUnlocked && !pinSetup;
+    if (shouldBeDark) {
+      document.body.classList.add('dark-mode');
+    } else {
+      document.body.classList.remove('dark-mode');
+    }
+  }, [isDarkMode, showLandingPage, isUnlocked, pinSetup]);
+
   const [showAuthPage, setShowAuthPage] = useState(false);
 
   const [user, setUser] = useState(null);

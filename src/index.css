@@ -389,6 +389,7 @@ body {
   font-weight: 600;
   font-size: 22px;
   margin: 0 0 6px;
+  color: var(--paper);
 }
 .lock-screen p {
   font-family: var(--font-body);

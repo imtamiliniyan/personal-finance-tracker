@@ -98,7 +98,7 @@ body {
     font-family: var(--font-display);
     font-size: 22px;
     font-weight: 700;
-    color: var(--paper);
+    color: var(--header-text);
     margin-bottom: 20px;
     display: flex;
     align-items: center;
@@ -1111,6 +1111,7 @@ nav.bottom {
   padding-bottom: env(safe-area-inset-bottom);
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  z-index: 15;
 }
 nav.bottom button {
   flex: 1;

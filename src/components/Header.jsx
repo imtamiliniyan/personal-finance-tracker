@@ -42,7 +42,11 @@ export default function Header({ activeTab, onOpenSettings, onAddClick, isDarkMo
             onClick={onToggleTheme} 
             title="Toggle Dark/Light Mode"
           >
-            {isDarkMode ? '☀️' : '🌙'}
+            {isDarkMode ? (
+              <img src="/sun.png" alt="Light Mode" style={{ width: '20px', height: '20px', display: 'block' }} />
+            ) : (
+              <img src="/moon.png" alt="Dark Mode" style={{ width: '20px', height: '20px', display: 'block' }} />
+            )}
           </button>
           <button class="settings-btn" onClick={onOpenSettings}>
             Settings

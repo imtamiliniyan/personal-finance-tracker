@@ -43,7 +43,11 @@ export default function Navbar({ activeTab, setActiveTab, onOpenSettings, onOpen
               onClick={onToggleTheme} 
               title="Toggle Dark/Light Mode"
             >
-              {isDarkMode ? '☀️' : '🌙'}
+              {isDarkMode ? (
+                <img src="/sun.png" alt="Light Mode" style={{ width: '20px', height: '20px', display: 'block' }} />
+              ) : (
+                <img src="/moon.png" alt="Dark Mode" style={{ width: '20px', height: '20px', display: 'block' }} />
+              )}
             </button>
           </div>
           <div style={{ fontSize: '11px', color: '#7E8B82', textAlign: 'center', marginTop: '6px', fontFamily: 'var(--font-mono)' }}>

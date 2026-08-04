@@ -195,24 +195,27 @@ export default function Overview({
 
       {/* Screen Hero Display Card */}
       <div class="hero-card">
-        <div class="hero-header">
-          <div style={{ flex: 1 }}>
-            {/* Month Navigation */}
-            <div class="month-nav">
-              <button
-                class="month-nav-arrow"
-                onClick={onPrevMonth}
-                title="Previous month"
-                aria-label="Previous month"
-              >‹</button>
-              <span class="month-nav-label">{monthLabel} Overview</span>
-              <button
-                class="month-nav-arrow"
-                onClick={onNextMonth}
-                title="Next month"
-                aria-label="Next month"
-              >›</button>
-            </div>
+        {/* Centered Month Navigation */}
+        <div style={{ display: 'flex', justifyContent: 'center', width: '100%', marginBottom: '14px' }}>
+          <div class="month-nav">
+            <button
+              class="month-nav-arrow"
+              onClick={onPrevMonth}
+              title="Previous month"
+              aria-label="Previous month"
+            >‹</button>
+            <span class="month-nav-label">{monthLabel} Overview</span>
+            <button
+              class="month-nav-arrow"
+              onClick={onNextMonth}
+              title="Next month"
+              aria-label="Next month"
+            >›</button>
+          </div>
+        </div>
+
+        <div class="hero-header" style={{ marginTop: '4px' }}>
+          <div>
             <h1 class="hero-title">{inr(free)}</h1>
           </div>
           <div class="overview-account-holder" style={{ textAlign: 'right' }}>

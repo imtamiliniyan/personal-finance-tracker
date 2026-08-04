@@ -41,10 +41,12 @@ export default function Budget({ state, onDeleteBudgetItem, onAddBudgetItem, sel
         </div>
 
         {/* Month navigation — same shared state as Overview */}
-        <div class="month-nav" style={{ marginBottom: '14px' }}>
-          <button class="month-nav-arrow" onClick={onPrevMonth} title="Previous month" aria-label="Previous month">‹</button>
-          <span class="month-nav-label">{monthLabel}</span>
-          <button class="month-nav-arrow" onClick={onNextMonth} title="Next month" aria-label="Next month">›</button>
+        <div style={{ display: 'flex', justifyContent: 'center', width: '100%', marginBottom: '14px' }}>
+          <div class="month-nav">
+            <button class="month-nav-arrow" onClick={onPrevMonth} title="Previous month" aria-label="Previous month">‹</button>
+            <span class="month-nav-label">{monthLabel}</span>
+            <button class="month-nav-arrow" onClick={onNextMonth} title="Next month" aria-label="Next month">›</button>
+          </div>
         </div>
 
         {budgetList.length === 0 ? (

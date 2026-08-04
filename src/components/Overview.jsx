@@ -215,7 +215,7 @@ export default function Overview({
             </div>
             <h1 class="hero-title">{inr(free)}</h1>
           </div>
-          <div style={{ textAlign: 'right' }}>
+          <div class="overview-account-holder" style={{ textAlign: 'right' }}>
             <div class="hero-sub" style={{ textTransform: 'uppercase', letterSpacing: '0.08em', fontSize: '10px' }}>Account Holder</div>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: '16px', fontWeight: 600, color: 'var(--ink)' }}>{userName}</div>
           </div>

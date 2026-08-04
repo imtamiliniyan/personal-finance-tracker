@@ -182,7 +182,7 @@ export default function Trends({ state, selectedMonth }) {
   const chartH = H - padTop - padBottom;
   const xFor = (i) => (n === 1 ? padX + chartW / 2 : padX + i * (chartW / (n - 1)));
   const yFor = (v) => padTop + (1 - v / maxVal) * chartH;
-  const COLORS = { income: '#2F6F4E', expense: '#AB4A34', saved: '#A9812B' };
+  const COLORS = { income: 'var(--income)', expense: 'var(--expense)', saved: 'var(--brass)' };
 
   const pathFor = (key) =>
     chartData

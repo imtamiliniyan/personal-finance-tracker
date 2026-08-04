@@ -15,6 +15,21 @@
   --font-display: 'Fraunces', serif;
   --font-body: 'IBM Plex Sans', sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
+  --app-bg: #16241F;
+  --header-text: #EFE6C9;
+}
+
+body.dark-mode {
+  --ink: #FBF7E9;
+  --ink-soft: #C9B98A;
+  --paper: #1A2822;
+  --paper-2: #101B17;
+  --line: #35473E;
+  --brass: #D5B15B;
+  --income: #3DA86C;
+  --expense: #F2725C;
+  --muted: #A09880;
+  --danger: #F2725C;
 }
 
 * {
@@ -29,7 +44,7 @@ html, body {
 }
 
 body {
-  background: var(--ink);
+  background: var(--app-bg);
   font-family: var(--font-body);
   color: var(--ink);
   min-height: 100vh;
@@ -41,7 +56,7 @@ body {
   width: 100%;
   max-width: 480px;
   min-height: 100vh;
-  background: var(--ink);
+  background: var(--app-bg);
   display: flex;
   flex-direction: column;
   position: relative;
@@ -52,7 +67,7 @@ body {
   body {
     padding: 0;
     margin: 0;
-    background: var(--ink);
+    background: var(--app-bg);
     overflow: hidden;
   }
   #root {
@@ -160,12 +175,12 @@ body {
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background: var(--ink);
+    background: var(--app-bg);
     min-width: 0;
   }
   .desktop-header {
     padding: 24px 36px;
-    color: var(--paper);
+    color: var(--header-text);
     border-bottom: 1px solid rgba(239, 230, 201, 0.1);
     display: flex;
     justify-content: space-between;
@@ -176,7 +191,7 @@ body {
     font-family: var(--font-display);
     font-size: 28px;
     margin: 0;
-    color: var(--paper);
+    color: var(--header-text);
   }
   .desktop-header .title-block .eyebrow {
     font-family: var(--font-mono);
@@ -480,7 +495,7 @@ body {
 }
 header.top {
   padding: 18px 18px 14px;
-  color: var(--paper);
+  color: var(--header-text);
   position: relative;
 }
 header.top .eyebrow {
@@ -497,10 +512,15 @@ header.top h1 {
   font-weight: 600;
   margin: 0;
 }
-header.top .settings-btn {
+header.top .header-actions {
   position: absolute;
   top: 18px;
   right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header.top .settings-btn {
   background: none;
   border: none;
   color: #C9BE9E;
@@ -508,6 +528,17 @@ header.top .settings-btn {
   font-size: 11px;
   text-decoration: underline;
   cursor: pointer;
+}
+.theme-toggle-icon-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 
 main {
@@ -961,9 +992,9 @@ main {
 
 /* Month navigation (shared Overview + Budget) */
 .month-nav {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 .month-nav-arrow {
   background: none;
@@ -984,9 +1015,8 @@ main {
   font-size: 14px;
   font-weight: 600;
   color: var(--ink);
-  flex: 1;
-  text-align: center;
   white-space: nowrap;
+  padding: 0 4px;
 }
 
 /* Donut chart legend — horizontal wrapping grid */
@@ -998,6 +1028,32 @@ main {
   padding-top: 6px;
   border-top: 1px dashed var(--line);
   margin-top: 4px;
+}
+
+.theme-toggle-sidebar-btn {
+  background: none;
+  border: 1px solid rgba(239, 230, 201, 0.15);
+  border-radius: 8px;
+  color: var(--paper);
+  padding: 8px;
+  cursor: pointer;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  width: 38px;
+  transition: background 0.15s, border-color 0.15s;
+}
+.theme-toggle-sidebar-btn:hover {
+  background: rgba(239, 230, 201, 0.05);
+  border-color: rgba(239, 230, 201, 0.3);
+}
+
+@media (max-width: 768px) {
+  .overview-account-holder {
+    display: none !important;
+  }
 }
 .donut-leg-chip {
   display: inline-flex;

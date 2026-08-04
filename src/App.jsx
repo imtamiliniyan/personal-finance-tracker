@@ -68,6 +68,20 @@ export default function App() {
   // Shared month selector — used by Overview, Budget, and Trends
   const [selectedMonth, setSelectedMonth] = useState(null); // null = not yet initialised
 
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    return localStorage.getItem('fintrack-theme') === 'dark';
+  });
+
+  useEffect(() => {
+    if (isDarkMode) {
+      document.body.classList.add('dark-mode');
+      localStorage.setItem('fintrack-theme', 'dark');
+    } else {
+      document.body.classList.remove('dark-mode');
+      localStorage.setItem('fintrack-theme', 'light');
+    }
+  }, [isDarkMode]);
+
   // Mirrors `state` for effects that need the latest value without adding
   // it to a dependency array (which would re-subscribe the auth observer).
   const stateRef = useRef(null);
@@ -1426,6 +1440,8 @@ export default function App() {
         onOpenSettings={() => setShowSettings(true)}
         onOpenLanding={() => setShowLandingPage(true)}
         state={state}
+        isDarkMode={isDarkMode}
+        onToggleTheme={() => setIsDarkMode(!isDarkMode)}
       />
 
       {/* Main Workspace */}
@@ -1441,6 +1457,8 @@ export default function App() {
             else if (activeTab === 'calendar') handleAddSubscription();
             else setActiveTab('add');
           }}
+          isDarkMode={isDarkMode}
+          onToggleTheme={() => setIsDarkMode(!isDarkMode)}
         />
 
         <main>

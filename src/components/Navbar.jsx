@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function Navbar({ activeTab, setActiveTab, onOpenSettings, onOpenLanding, state }) {
+export default function Navbar({ activeTab, setActiveTab, onOpenSettings, onOpenLanding, state, isDarkMode, onToggleTheme }) {
   const userName = state?.userName || 'Account Holder';
 
   const tabs = [
@@ -34,9 +34,18 @@ export default function Navbar({ activeTab, setActiveTab, onOpenSettings, onOpen
           ))}
         </div>
         <div class="desktop-sidebar-footer">
-          <button class="desktop-nav-item" onClick={onOpenSettings} style={{ width: '100%' }}>
-            Settings
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+            <button class="desktop-nav-item" onClick={onOpenSettings} style={{ flex: 1, marginBottom: 0 }}>
+              Settings
+            </button>
+            <button 
+              class="theme-toggle-sidebar-btn" 
+              onClick={onToggleTheme} 
+              title="Toggle Dark/Light Mode"
+            >
+              {isDarkMode ? '☀️' : '🌙'}
+            </button>
+          </div>
           <div style={{ fontSize: '11px', color: '#7E8B82', textAlign: 'center', marginTop: '6px', fontFamily: 'var(--font-mono)' }}>
             Account: <span class="shortcut-badge" style={{ color: 'var(--paper)', borderColor: 'var(--brass)' }}>{userName}</span>
           </div>

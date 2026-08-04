@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function Header({ activeTab, onOpenSettings, onAddClick }) {
+export default function Header({ activeTab, onOpenSettings, onAddClick, isDarkMode, onToggleTheme }) {
   const titles = {
     overview: 'Overview',
     add: 'Add transaction',
@@ -31,14 +31,23 @@ export default function Header({ activeTab, onOpenSettings, onAddClick }) {
       <header class="top">
         <div class="eyebrow">Personal Ledger</div>
         <h1>{currentTitle}</h1>
-        {contextualAddLabel && (
-          <button class="settings-btn" onClick={onAddClick} style={{ right: '78px', display: 'flex' }}>
-            + Add
+        <div class="header-actions">
+          {contextualAddLabel && (
+            <button class="settings-btn" onClick={onAddClick}>
+              + Add
+            </button>
+          )}
+          <button 
+            class="theme-toggle-icon-btn" 
+            onClick={onToggleTheme} 
+            title="Toggle Dark/Light Mode"
+          >
+            {isDarkMode ? '☀️' : '🌙'}
           </button>
-        )}
-        <button class="settings-btn" onClick={onOpenSettings}>
-          Settings
-        </button>
+          <button class="settings-btn" onClick={onOpenSettings}>
+            Settings
+          </button>
+        </div>
       </header>
 
       {/* Desktop Top Header */}

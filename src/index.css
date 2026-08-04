@@ -19,7 +19,7 @@
   --header-text: #EFE6C9;
 }
 
-body.dark-mode {
+.app-layout.dark-mode {
   --ink: #FBF7E9;
   --ink-soft: #C9B98A;
   --paper: #1A2822;

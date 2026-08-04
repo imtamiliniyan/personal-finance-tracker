@@ -90,14 +90,10 @@ export default function App() {
     localStorage.setItem('fintrack-theme', isDarkMode ? 'dark' : 'light');
   }, [isDarkMode]);
 
+  // Clean up any old body-level dark-mode class once on mount
   useEffect(() => {
-    const shouldBeDark = isDarkMode && !showLandingPage && isUnlocked && !pinSetup;
-    if (shouldBeDark) {
-      document.body.classList.add('dark-mode');
-    } else {
-      document.body.classList.remove('dark-mode');
-    }
-  }, [isDarkMode, showLandingPage, isUnlocked, pinSetup]);
+    document.body.classList.remove('dark-mode');
+  }, []);
 
   const [showAuthPage, setShowAuthPage] = useState(false);
 
@@ -1442,7 +1438,7 @@ export default function App() {
   }
 
   return (
-    <div class="app-layout">
+    <div class={`app-layout ${isDarkMode ? 'dark-mode' : ''}`}>
       {/* Sidebar & Bottom Navigation */}
       <Navbar
         activeTab={activeTab}

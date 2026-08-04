@@ -1,9 +1,68 @@
 import React, { useState, useMemo } from 'react';
 
-export default function Trends({ state }) {
+// Desert Dusk base — first 10 categories get these exact earthy hex colours
+const DESERT_DUSK_BASE = [
+  '#A0522D', // rust red
+  '#C8972B', // turmeric
+  '#7A9E7E', // sage green
+  '#C2A46A', // sand
+  '#C47A5A', // adobe
+  '#8B9B6A', // dried herb
+  '#B09070', // warm taupe
+  '#C8820A', // amber
+  '#A0722A', // caramel
+  '#5A8C7A', // muted teal
+];
+
+// Earthy hue stops (degrees) used when more than 10 categories exist.
+// Covers warm reds/browns (15-45°), golds (48-58°), olive/sage (80-115°), muted teal (162°).
+const EXTRA_HUE_STOPS = [22, 40, 55, 88, 108, 162, 30, 50, 72, 120, 175, 18];
+
+// Returns a colour for slice index i.
+// 0–9  → exact Desert Dusk hex values (no computation).
+// 10+  → derived HSL colour from earthy hue stops, lightness shifts each full cycle
+//         so colours stay distinct even with 30+ categories.
+function getSliceColor(index) {
+  if (index < DESERT_DUSK_BASE.length) return DESERT_DUSK_BASE[index];
+  const extra = index - DESERT_DUSK_BASE.length;
+  const hue = EXTRA_HUE_STOPS[extra % EXTRA_HUE_STOPS.length];
+  const cycle = Math.floor(extra / EXTRA_HUE_STOPS.length);
+  // Each cycle shifts lightness up by 9% and saturation down slightly
+  // so the palette stays earthy and no two colours in the same cycle clash
+  const lightness = 36 + (cycle % 3) * 9; // 36 → 45 → 54
+  const saturation = 46 - (cycle % 2) * 9; // 46 → 37
+  return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
+}
+
+
+// Compute SVG arc path for a donut slice
+// cx, cy = center; r = outer radius; ri = inner (cutout) radius
+// startAngle, endAngle in radians
+function donutSlicePath(cx, cy, r, ri, startAngle, endAngle) {
+  const cos = Math.cos, sin = Math.sin;
+  const x1 = cx + r * cos(startAngle);
+  const y1 = cy + r * sin(startAngle);
+  const x2 = cx + r * cos(endAngle);
+  const y2 = cy + r * sin(endAngle);
+  const x3 = cx + ri * cos(endAngle);
+  const y3 = cy + ri * sin(endAngle);
+  const x4 = cx + ri * cos(startAngle);
+  const y4 = cy + ri * sin(startAngle);
+  const large = endAngle - startAngle > Math.PI ? 1 : 0;
+  return [
+    `M ${x1.toFixed(2)} ${y1.toFixed(2)}`,
+    `A ${r} ${r} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`,
+    `L ${x3.toFixed(2)} ${y3.toFixed(2)}`,
+    `A ${ri} ${ri} 0 ${large} 0 ${x4.toFixed(2)} ${y4.toFixed(2)}`,
+    'Z'
+  ].join(' ');
+}
+
+export default function Trends({ state, selectedMonth }) {
   const [granularity, setGranularity] = useState('monthly'); // weekly | monthly | yearly
-  const [viewMode, setViewMode] = useState('graph'); // graph | bars
+  const [viewMode, setViewMode] = useState('graph'); // graph | bars | category
   const [selectedCaptionIndex, setSelectedCaptionIndex] = useState(null);
+  const [highlightedCategory, setHighlightedCategory] = useState(null);
 
   const inr = (n) => '₹' + Math.round(n || 0).toLocaleString('en-IN');
 
@@ -46,7 +105,6 @@ export default function Trends({ state }) {
       else if (t.type === 'expense') b[key].expense += t.amount;
       else if (t.type === 'goal') b[key].saved += t.amount;
     });
-
     const limit = granularity === 'weekly' ? 8 : granularity === 'monthly' ? 6 : 5;
     const sorted = Object.keys(b).sort();
     return { buckets: b, shownKeys: sorted.slice(-limit) };
@@ -58,6 +116,65 @@ export default function Trends({ state }) {
     () => Math.max(1, ...chartData.map((d) => Math.max(d.income, d.expense, d.saved))),
     [chartData]
   );
+
+  // --- Category donut data ---
+  // Uses the same time window as the existing views (last N periods per granularity)
+  const categoryData = useMemo(() => {
+    const limit = granularity === 'weekly' ? 8 : granularity === 'monthly' ? 6 : 5;
+    const sorted = Object.keys(buckets).sort();
+    const windowKeys = new Set(sorted.slice(-limit));
+
+    const catTotals = {};
+    (state?.transactions || []).forEach((t) => {
+      if (t.type !== 'expense') return;
+      const { key } = periodInfo(t.date, granularity);
+      if (!windowKeys.has(key)) return;
+      catTotals[t.category] = (catTotals[t.category] || 0) + (t.amount || 0);
+    });
+
+    const entries = Object.entries(catTotals)
+      .map(([category, total]) => ({ category, total }))
+      .filter((e) => e.total > 0)
+      .sort((a, b) => b.total - a.total);
+
+    const grandTotal = entries.reduce((s, e) => s + e.total, 0);
+    return { entries, grandTotal };
+  }, [state, granularity, buckets]);
+
+  // --- SVG donut chart ---
+  const donutSvg = useMemo(() => {
+    const { entries, grandTotal } = categoryData;
+    if (entries.length === 0 || grandTotal === 0) return null;
+
+    const cx = 120, cy = 120, r = 100, ri = 58;
+    const GAP_DEG = 1.5;
+    const GAP_RAD = (GAP_DEG * Math.PI) / 180;
+    // Label sits at 78% of the way from center to outer edge (between ring & cutout)
+    const labelR = ri + (r - ri) * 0.52;
+    const slices = [];
+    let startAngle = -Math.PI / 2;
+
+    entries.forEach((entry, i) => {
+      const sliceAngle = (entry.total / grandTotal) * (2 * Math.PI) - GAP_RAD;
+      const endAngle = startAngle + sliceAngle;
+      const midAngle = startAngle + sliceAngle / 2;
+      const pct = Math.round((entry.total / grandTotal) * 100);
+      slices.push({
+        path: donutSlicePath(cx, cy, r, ri, startAngle, endAngle),
+        color: getSliceColor(i),
+        category: entry.category,
+        total: entry.total,
+        pct,
+        // Position for the % label — only render if slice is big enough
+        labelX: cx + labelR * Math.cos(midAngle),
+        labelY: cy + labelR * Math.sin(midAngle),
+        showLabel: pct >= 5
+      });
+      startAngle = endAngle + GAP_RAD;
+    });
+
+    return { slices, cx, cy };
+  }, [categoryData]);
 
   const n = chartData.length;
   const W = 320, H = 178, padTop = 14, padBottom = 26, padX = 8;
@@ -76,27 +193,18 @@ export default function Trends({ state }) {
   const activeData = chartData[activeIndex] || { label: '', income: 0, expense: 0, saved: 0 };
   const netAmount = activeData.income - activeData.expense - activeData.saved;
 
+  const granularityLabel = granularity === 'weekly' ? 'last 8 weeks' : granularity === 'monthly' ? 'last 6 months' : 'last 5 years';
+
   return (
     <section>
       <div class="card">
         <h2>Compare over time</h2>
-        
-        {/* Toggle Graph vs Bars */}
+
+        {/* Toggle Graph / Bars / Category */}
         <div class="toggle-row">
-          <button
-            type="button"
-            class={viewMode === 'graph' ? 'active' : ''}
-            onClick={() => setViewMode('graph')}
-          >
-            Graph
-          </button>
-          <button
-            type="button"
-            class={viewMode === 'bars' ? 'active' : ''}
-            onClick={() => setViewMode('bars')}
-          >
-            Bars
-          </button>
+          <button type="button" class={viewMode === 'graph' ? 'active' : ''} onClick={() => setViewMode('graph')}>Graph</button>
+          <button type="button" class={viewMode === 'bars' ? 'active' : ''} onClick={() => setViewMode('bars')}>Bars</button>
+          <button type="button" class={viewMode === 'category' ? 'active' : ''} onClick={() => { setViewMode('category'); setHighlightedCategory(null); }}>By Category</button>
         </div>
 
         {/* Toggle Granularity */}
@@ -106,16 +214,127 @@ export default function Trends({ state }) {
               key={g}
               type="button"
               class={granularity === g ? 'active' : ''}
-              onClick={() => { setGranularity(g); setSelectedCaptionIndex(null); }}
+              onClick={() => { setGranularity(g); setSelectedCaptionIndex(null); setHighlightedCategory(null); }}
             >
               {g.charAt(0).toUpperCase() + g.slice(1)}
             </button>
           ))}
         </div>
 
-        {chartData.length === 0 ? (
+        {/* =================== CATEGORY / DONUT VIEW =================== */}
+        {viewMode === 'category' ? (
+          categoryData.entries.length === 0 ? (
+            <div class="empty-note">No expense transactions in the {granularityLabel}.</div>
+          ) : (
+            <div style={{ marginTop: '14px' }}>
+              <div style={{ fontSize: '11.5px', color: 'var(--muted)', marginBottom: '12px', fontFamily: 'var(--font-mono)' }}>
+                Expenses · {granularityLabel}
+              </div>
+
+              {/* SVG Donut */}
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}>
+                <svg viewBox="0 0 240 240" width="220" height="220" style={{ overflow: 'visible' }}>
+                  {/* Slice paths */}
+                  {donutSvg && donutSvg.slices.map((slice, i) => (
+                    <path
+                      key={i}
+                      d={slice.path}
+                      fill={slice.color}
+                      opacity={highlightedCategory === null || highlightedCategory === slice.category ? 1 : 0.25}
+                      style={{ cursor: 'pointer', transition: 'opacity 0.2s' }}
+                      onClick={() => setHighlightedCategory(
+                        highlightedCategory === slice.category ? null : slice.category
+                      )}
+                    >
+                      <title>{slice.category}: {inr(slice.total)} ({slice.pct}%)</title>
+                    </path>
+                  ))}
+
+                  {/* Center text */}
+                  {donutSvg && (
+                    <>
+                      <text
+                        x={donutSvg.cx}
+                        y={donutSvg.cy - 8}
+                        textAnchor="middle"
+                        fontSize="11"
+                        fill="var(--muted)"
+                        fontFamily="IBM Plex Mono, monospace"
+                        fontWeight="500"
+                      >
+                        {highlightedCategory
+                          ? (highlightedCategory.length > 14 ? highlightedCategory.slice(0, 13) + '…' : highlightedCategory)
+                          : 'total spend'}
+                      </text>
+                      <text
+                        x={donutSvg.cx}
+                        y={donutSvg.cy + 10}
+                        textAnchor="middle"
+                        fontSize="17"
+                        fontWeight="700"
+                        fill="var(--ink)"
+                        fontFamily="Fraunces, serif"
+                      >
+                        {highlightedCategory
+                          ? inr(categoryData.entries.find(e => e.category === highlightedCategory)?.total || 0)
+                          : inr(categoryData.grandTotal)}
+                      </text>
+                      {highlightedCategory && (
+                        <text
+                          x={donutSvg.cx}
+                          y={donutSvg.cy + 26}
+                          textAnchor="middle"
+                          fontSize="10"
+                          fill="var(--muted)"
+                          fontFamily="IBM Plex Mono, monospace"
+                        >
+                          {categoryData.entries.find(e => e.category === highlightedCategory)
+                            ? Math.round((categoryData.entries.find(e => e.category === highlightedCategory).total / categoryData.grandTotal) * 100) + '% of total'
+                            : ''}
+                        </text>
+                      )}
+                    </>
+                  )}
+                </svg>
+              </div>
+
+              {/* Horizontal wrapping legend — colored square + name, like reference image */}
+              <div class="donut-legend-grid">
+                {categoryData.entries.map((entry, i) => {
+                  const color = getSliceColor(i);
+                  const isHL = highlightedCategory === entry.category;
+                  return (
+                    <button
+                      key={entry.category}
+                      class="donut-leg-chip"
+                      style={{
+                        opacity: highlightedCategory === null || isHL ? 1 : 0.45,
+                        fontWeight: isHL ? 700 : 400,
+                      }}
+                      onClick={() => setHighlightedCategory(isHL ? null : entry.category)}
+                      title={inr(entry.total)}
+                    >
+                      <span class="donut-swatch" style={{ background: color }} />
+                      <span class="donut-chip-name">
+                        {entry.category}
+                        <span class="donut-chip-pct"> · {Math.round((entry.total / categoryData.grandTotal) * 100)}%</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {highlightedCategory && (
+                <div style={{ marginTop: '8px', fontSize: '11px', color: 'var(--muted)', textAlign: 'center' }}>
+                  Tap again to deselect · {inr(categoryData.entries.find(e => e.category === highlightedCategory)?.total || 0)}
+                </div>
+              )}
+            </div>
+          )
+        ) : chartData.length === 0 ? (
           <div class="empty-note">Log a few transactions to see trends here.</div>
         ) : viewMode === 'graph' ? (
+          /* =================== GRAPH VIEW =================== */
           <div style={{ marginTop: '14px' }}>
             <div class="tchart-legend">
               <div class="tchart-leg-item"><span class="dot" style={{ background: COLORS.income }}></span>Income</div>
@@ -149,15 +368,7 @@ export default function Trends({ state }) {
                 const showEvery = n > 6 ? 2 : 1;
                 if (i % showEvery === 0 || i === n - 1) {
                   return (
-                    <text
-                      key={i}
-                      x={xFor(i).toFixed(1)}
-                      y={H - 8}
-                      fontSize="8.5"
-                      textAnchor="middle"
-                      fill="#7A7259"
-                      fontFamily="IBM Plex Mono, monospace"
-                    >
+                    <text key={i} x={xFor(i).toFixed(1)} y={H - 8} fontSize="8.5" textAnchor="middle" fill="#7A7259" fontFamily="IBM Plex Mono, monospace">
                       {d.label}
                     </text>
                   );
@@ -166,7 +377,6 @@ export default function Trends({ state }) {
               })}
             </svg>
 
-            {/* Interactive Data Caption */}
             <div class="tchart-caption">
               <strong>{activeData.label}</strong> &nbsp; In {inr(activeData.income)} &nbsp; Out {inr(activeData.expense)} &nbsp; Saved {inr(activeData.saved)} &nbsp;
               <span style={{ color: netAmount < 0 ? '#AB4A34' : '#2F6F4E' }}>
@@ -175,7 +385,7 @@ export default function Trends({ state }) {
             </div>
           </div>
         ) : (
-          /* Bars View */
+          /* =================== BARS VIEW =================== */
           <div style={{ marginTop: '14px' }}>
             {shownKeys.slice().reverse().map((k) => {
               const b = buckets[k];

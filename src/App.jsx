@@ -40,6 +40,23 @@ const DEFAULT_STATE = {
 
 const freshState = () => JSON.parse(JSON.stringify(DEFAULT_STATE));
 
+// Returns 'YYYY-MM' of the most recent month that has at least one transaction.
+// Falls back to current calendar month if the list is empty.
+function mostRecentActiveMonth(transactions) {
+  if (!transactions || transactions.length === 0) {
+    return new Date().toISOString().slice(0, 7);
+  }
+  const months = transactions.map((t) => (t.date || '').slice(0, 7)).filter(Boolean);
+  if (months.length === 0) return new Date().toISOString().slice(0, 7);
+  return months.sort().reverse()[0];
+}
+
+function stepMonth(yyyyMM, delta) {
+  const [y, m] = yyyyMM.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+
 export default function App() {
   const [state, setState] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
@@ -47,6 +64,9 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   // Set when the user asks to create or change their PIN from Settings.
   const [pinSetup, setPinSetup] = useState(false);
+
+  // Shared month selector — used by Overview, Budget, and Trends
+  const [selectedMonth, setSelectedMonth] = useState(null); // null = not yet initialised
 
   // Mirrors `state` for effects that need the latest value without adding
   // it to a dependency array (which would re-subscribe the auth observer).
@@ -124,6 +144,8 @@ export default function App() {
     if (!Array.isArray(initialState.transactions)) initialState.transactions = [];
 
     setState(initialState);
+    // Initialise shared month to the most recent month with data
+    setSelectedMonth(mostRecentActiveMonth(initialState.transactions));
 
     // Local-only mode has no cloud account to wait on, so this local read is
     // already the final word on whether a lock is configured. When Firebase
@@ -156,6 +178,8 @@ export default function App() {
             const updated = Object.assign({}, DEFAULT_STATE, cloudState);
             localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
             setState(updated);
+            // Re-initialise month after cloud data arrives
+            setSelectedMonth(mostRecentActiveMonth(updated.transactions || []));
             setIsUnlocked(!hasLock(updated));
           } else if (previousUid && previousUid !== currentUser.uid) {
             // A different account was signed in on this device. Never let their
@@ -282,6 +306,15 @@ export default function App() {
     setShowAuthPage(false);
   };
 
+  // Month navigation handlers
+  const handlePrevMonth = useCallback(() => {
+    setSelectedMonth((m) => stepMonth(m || new Date().toISOString().slice(0, 7), -1));
+  }, []);
+
+  const handleNextMonth = useCallback(() => {
+    setSelectedMonth((m) => stepMonth(m || new Date().toISOString().slice(0, 7), 1));
+  }, []);
+
   // Handlers
   const handleSaveTransaction = (tx) => {
     updateState((prev) => ({
@@ -290,6 +323,26 @@ export default function App() {
     }));
     setActiveTab('overview');
   };
+
+  // Save an array of recurring transactions in one shot
+  const handleSaveRecurringTransactions = (txArray) => {
+    if (!txArray || txArray.length === 0) return;
+    updateState((prev) => ({
+      ...prev,
+      transactions: [...(prev.transactions || []), ...txArray]
+    }));
+    setActiveTab('overview');
+  };
+
+  // Inline date edit for individual transactions
+  const handleEditTxDate = useCallback((id, newDate) => {
+    updateState((prev) => ({
+      ...prev,
+      transactions: prev.transactions.map((t) =>
+        t.id === id ? { ...t, date: newDate } : t
+      )
+    }));
+  }, [updateState]);
 
   const handleDeleteTransaction = (id) => {
     updateState((prev) => {
@@ -1396,14 +1449,19 @@ export default function App() {
               <Overview
                 state={state}
                 onDeleteTx={handleDeleteTransaction}
+                onEditTxDate={handleEditTxDate}
                 searchInputRef={searchInputRef}
                 showToast={showToast}
+                selectedMonth={selectedMonth || new Date().toISOString().slice(0, 7)}
+                onPrevMonth={handlePrevMonth}
+                onNextMonth={handleNextMonth}
               />
             )}
             {activeTab === 'add' && (
               <AddTransaction
                 state={state}
                 onSaveTx={handleSaveTransaction}
+                onSaveRecurringTxs={handleSaveRecurringTransactions}
                 showToast={showToast}
               />
             )}
@@ -1454,9 +1512,17 @@ export default function App() {
                 state={state}
                 onDeleteBudgetItem={handleDeleteBudgetItem}
                 onAddBudgetItem={handleAddBudgetItem}
+                selectedMonth={selectedMonth || new Date().toISOString().slice(0, 7)}
+                onPrevMonth={handlePrevMonth}
+                onNextMonth={handleNextMonth}
               />
             )}
-            {activeTab === 'timeline' && <Trends state={state} />}
+            {activeTab === 'timeline' && (
+              <Trends
+                state={state}
+                selectedMonth={selectedMonth || new Date().toISOString().slice(0, 7)}
+              />
+            )}
           </div>
 
           {/* Desktop Right Side Panel */}

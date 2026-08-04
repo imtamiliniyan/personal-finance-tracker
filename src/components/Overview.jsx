@@ -1,19 +1,33 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import AiSnapshotCard from './AiSnapshotCard';
 import ReceiptModal from './ReceiptModal';
 
-export default function Overview({ state, onDeleteTx, searchInputRef, showToast }) {
+export default function Overview({
+  state,
+  onDeleteTx,
+  onEditTxDate,
+  searchInputRef,
+  showToast,
+  selectedMonth,
+  onPrevMonth,
+  onNextMonth
+}) {
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [viewingAttachment, setViewingAttachment] = useState(null);
+  // id of the transaction currently being date-edited inline
+  const [editingDateId, setEditingDateId] = useState(null);
 
   if (!state) return null;
 
-  const currentMonthStr = new Date().toISOString().slice(0, 7);
-  const currentMonthLabel = new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  // Derive a human-readable label from the YYYY-MM string
+  const monthLabel = selectedMonth
+    ? new Date(selectedMonth + '-01').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
+    : '';
 
+  // Only show transactions for the selected month in summary cards
   const monthlyTxs = (state.transactions || []).filter(
-    (t) => (t.date || '').slice(0, 7) === currentMonthStr
+    (t) => (t.date || '').slice(0, 7) === selectedMonth
   );
 
   let income = 0;
@@ -28,11 +42,13 @@ export default function Overview({ state, onDeleteTx, searchInputRef, showToast 
 
   const fixedTotal = (state.budget || []).reduce((acc, item) => acc + (item.planned || 0), 0);
   const free = Math.max(0, income - expense - saved);
-
   const savingsRate = income > 0 ? Math.round(((saved + (income - expense - saved)) / income) * 100) : 0;
 
+  // Transaction list: scoped to selected month by default, then search/filter on top
   const filteredTransactions = (state.transactions || [])
     .filter((t) => {
+      // Month scope (unless search is active — let user search all history)
+      if (!searchQuery.trim() && (t.date || '').slice(0, 7) !== selectedMonth) return false;
       if (typeFilter !== 'all' && t.type !== typeFilter) return false;
       if (!searchQuery.trim()) return true;
       const q = searchQuery.toLowerCase();
@@ -49,26 +65,17 @@ export default function Overview({ state, onDeleteTx, searchInputRef, showToast 
   const recentList = filteredTransactions;
 
   const userName = state?.userName || 'Account Holder';
-
   const inr = (n) => '₹' + Math.round(n || 0).toLocaleString('en-IN');
 
-  const currSymbol = {
-    USD: '$',
-    EUR: '€',
-    GBP: '£',
-    AED: 'AED ',
-    SGD: 'S$'
-  };
+  const currSymbol = { USD: '$', EUR: '€', GBP: '£', AED: 'AED ', SGD: 'S$' };
 
-  const handlePrintStatement = () => {
-    window.print();
-  };
+  const handlePrintStatement = () => window.print();
 
   const handleSaveMarkdown = () => {
     const mdLines = [
       `# Personal Ledger: Statement of Account`,
       `**Account Holder:** ${userName}`,
-      `**Period:** ${currentMonthLabel}`,
+      `**Period:** ${monthLabel}`,
       `**Generated on:** ${new Date().toLocaleDateString('en-IN')}`,
       ``,
       `## Financial Summary`,
@@ -88,43 +95,53 @@ export default function Overview({ state, onDeleteTx, searchInputRef, showToast 
 
     filteredTransactions.forEach((t) => {
       const sign = t.type === 'income' ? '+' : '−';
-      const foreignInfo = t.currency && t.currency !== 'INR' ? ` (${currSymbol[t.currency]}${t.originalAmount} @ ₹${t.exchangeRate})` : '';
+      const foreignInfo =
+        t.currency && t.currency !== 'INR'
+          ? ` (${currSymbol[t.currency]}${t.originalAmount} @ ₹${t.exchangeRate})`
+          : '';
       mdLines.push(
         `| ${t.date} | ${t.type} | ${t.category}${foreignInfo} | ${t.note || '-'} | **${sign}${inr(t.amount)}** |`
       );
     });
 
-    mdLines.push(``);
-    mdLines.push(`---`);
-    mdLines.push(`*Generated for ${userName} by Personal Ledger App*`);
+    mdLines.push(``, `---`, `*Generated for ${userName} by Personal Ledger App*`);
 
     const blob = new Blob([mdLines.join('\n')], { type: 'text/markdown;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `statement-${userName.toLowerCase().replace(/\s+/g, '-')}-${new Date().toISOString().slice(0, 7)}.md`;
+    a.download = `statement-${userName.toLowerCase().replace(/\s+/g, '-')}-${selectedMonth}.md`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   };
 
+  const handleDateEdit = useCallback(
+    (id, newDate) => {
+      if (!newDate) return;
+      onEditTxDate(id, newDate);
+      setEditingDateId(null);
+      showToast('Date updated');
+    },
+    [onEditTxDate, showToast]
+  );
+
   return (
     <section>
-      {/* Printable Statement Container for @media print */}
+      {/* Printable Statement Container */}
       <div class="print-statement-header" style={{ display: 'none' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #16241F', paddingBottom: '12px', marginBottom: '16px' }}>
           <div>
             <h1 style={{ fontFamily: 'Georgia, serif', fontSize: '22px', margin: 0, color: '#16241F' }}>PERSONAL LEDGER: STATEMENT OF ACCOUNT</h1>
             <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#16241F', marginTop: '6px' }}>Account Holder: {userName}</div>
-            <div style={{ fontSize: '12px', color: '#555', marginTop: '2px' }}>Period: {currentMonthLabel} &nbsp;·&nbsp; Generated on: {new Date().toLocaleDateString('en-IN')}</div>
+            <div style={{ fontSize: '12px', color: '#555', marginTop: '2px' }}>Period: {monthLabel} &nbsp;·&nbsp; Generated on: {new Date().toLocaleDateString('en-IN')}</div>
           </div>
           <div style={{ border: '2px dashed #A9812B', borderRadius: '50%', width: '60px', height: '60px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', color: '#A9812B', fontSize: '11px', textAlign: 'center', transform: 'rotate(-8deg)' }}>
             VERIFIED<br />STAT
           </div>
         </div>
 
-        {/* Print Summary Table */}
         <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '20px', fontSize: '12px' }}>
           <thead>
             <tr style={{ background: '#EFE6C9', color: '#16241F' }}>
@@ -144,7 +161,6 @@ export default function Overview({ state, onDeleteTx, searchInputRef, showToast 
           </tbody>
         </table>
 
-        {/* Print Transactions Table */}
         <h3 style={{ fontSize: '14px', margin: '0 0 8px', color: '#16241F' }}>Itemized Transactions</h3>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
           <thead>
@@ -180,8 +196,23 @@ export default function Overview({ state, onDeleteTx, searchInputRef, showToast 
       {/* Screen Hero Display Card */}
       <div class="hero-card">
         <div class="hero-header">
-          <div>
-            <div class="hero-sub">{currentMonthLabel} Overview</div>
+          <div style={{ flex: 1 }}>
+            {/* Month Navigation */}
+            <div class="month-nav">
+              <button
+                class="month-nav-arrow"
+                onClick={onPrevMonth}
+                title="Previous month"
+                aria-label="Previous month"
+              >‹</button>
+              <span class="month-nav-label">{monthLabel} Overview</span>
+              <button
+                class="month-nav-arrow"
+                onClick={onNextMonth}
+                title="Next month"
+                aria-label="Next month"
+              >›</button>
+            </div>
             <h1 class="hero-title">{inr(free)}</h1>
           </div>
           <div style={{ textAlign: 'right' }}>
@@ -236,7 +267,11 @@ export default function Overview({ state, onDeleteTx, searchInputRef, showToast 
       {/* Transactions List Card */}
       <div class="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
-          <h2 style={{ margin: 0 }}>Recent transactions</h2>
+          <h2 style={{ margin: 0 }}>
+            {searchQuery.trim()
+              ? 'Search results (all history)'
+              : `${monthLabel} transactions`}
+          </h2>
           <div style={{ display: 'flex', gap: '6px' }}>
             <button
               onClick={handlePrintStatement}
@@ -260,7 +295,7 @@ export default function Overview({ state, onDeleteTx, searchInputRef, showToast 
           <input
             type="text"
             ref={searchInputRef}
-            placeholder="Search notes, currencies, categories, or amounts..."
+            placeholder="Search notes, categories, amounts… (searches all history)"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             style={{
@@ -294,7 +329,7 @@ export default function Overview({ state, onDeleteTx, searchInputRef, showToast 
           <div class="empty-note">
             {searchQuery || typeFilter !== 'all'
               ? 'No matching entries found.'
-              : 'No entries yet, tap Add to log your first transaction.'}
+              : `No entries for ${monthLabel}. Use ‹ to go back to a month with data.`}
           </div>
         ) : (
           recentList.map((t) => {
@@ -303,13 +338,68 @@ export default function Overview({ state, onDeleteTx, searchInputRef, showToast 
             const sign = t.type === 'income' ? '+' : '−';
             const hasAttachment = !!t.attachment;
             const isForeign = t.currency && t.currency !== 'INR' && t.originalAmount;
+            const isEditingDate = editingDateId === t.id;
 
             return (
               <div key={t.id} class="ledger-row">
-                <div class="date">{dateStr}</div>
+                {/* Date cell — click to edit inline */}
+                <div class="date" style={{ cursor: 'pointer', position: 'relative' }}>
+                  {isEditingDate ? (
+                    <input
+                      type="date"
+                      defaultValue={t.date}
+                      autoFocus
+                      onBlur={(e) => handleDateEdit(t.id, e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleDateEdit(t.id, e.target.value);
+                        if (e.key === 'Escape') setEditingDateId(null);
+                      }}
+                      style={{
+                        width: '110px',
+                        fontSize: '11px',
+                        padding: '2px 4px',
+                        borderRadius: '5px',
+                        border: '1px solid var(--brass)',
+                        background: 'var(--paper-2)',
+                        color: 'var(--ink)',
+                        fontFamily: 'var(--font-mono)',
+                        outline: 'none'
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  ) : (
+                    <span
+                      title="Tap to edit date"
+                      onClick={() => setEditingDateId(t.id)}
+                      style={{ display: 'block' }}
+                    >
+                      {dateStr}
+                    </span>
+                  )}
+                </div>
+
                 <div class="meta">
                   <div class="cat" style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                     <span>{t.type === 'goal' ? '→ ' + t.category : t.category}</span>
+
+                    {/* Recurring badge */}
+                    {t.recurring_id && (
+                      <span
+                        style={{
+                          background: 'rgba(169,129,43,0.12)',
+                          color: 'var(--brass)',
+                          border: '1px solid var(--brass)',
+                          borderRadius: '4px',
+                          padding: '1px 5px',
+                          fontSize: '10px',
+                          fontFamily: 'var(--font-mono)',
+                          fontWeight: 600
+                        }}
+                        title="Part of a recurring series"
+                      >
+                        ↺ recurring
+                      </span>
+                    )}
 
                     {/* Foreign Currency Badge */}
                     {isForeign && (
